@@ -14,12 +14,7 @@ fi
 echo " * [Lab] Injecting WinRM bootstrap scripts into $img..."
 mkdir -p /ntfs 2>/dev/null
 
-getPartitions "$hd"
-for part in $parts; do
-    fstype=$(fsTypeSetting "$part")
-    if [[ "$fstype" != "ntfs" ]]; then
-        continue
-    fi
+for part in $(lsblk -lnpo NAME,FSTYPE "$hd" 2>/dev/null | awk '$2=="ntfs"{print $1}'); do
     ntfs-3g -o remove_hiberfile,rw "$part" /ntfs 2>/dev/null || continue
     if [[ -d /ntfs/Windows/System32 ]]; then
         mkdir -p /ntfs/Windows/Setup/Scripts
