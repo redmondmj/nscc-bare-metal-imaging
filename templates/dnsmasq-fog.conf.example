@@ -1,0 +1,55 @@
+# /etc/dnsmasq.d/fog-lab.conf
+# FOG 1.6 proxyDHCP + Per-VLAN Windows Autopilot DNS Sinkhole
+#
+# Your gateway/router handles IP leases on the imaging VLAN; dnsmasq ONLY
+# adds PXE boot options (proxyDHCP) and provides DNS for this VLAN with
+# Microsoft Autopilot endpoints sinkholed to 0.0.0.0.
+#
+# Replace:
+#   ens18             -> your FOG VM's NIC name
+#   10.21.0.5         -> your FOG VM's static IP
+#   10.21.0.1         -> your imaging VLAN gateway / upstream DNS
+#   fog.lab.example   -> your local FOG FQDN
+
+interface=ens18
+bind-interfaces
+
+# --- DNS (scoped to the imaging VLAN via DHCP DNS option) ---
+port=53
+no-resolv
+server=10.21.0.1
+server=1.1.1.1
+cache-size=1000
+
+# Block Windows Autopilot endpoints on this VLAN only
+address=/ztd.dds.microsoft.com/0.0.0.0
+address=/ztd.dds.microsoft.com/::
+address=/cs.dds.microsoft.com/0.0.0.0
+address=/cs.dds.microsoft.com/::
+
+# Local convenience DNS record for FOG
+address=/fog.lab.example/10.21.0.5
+
+# --- proxyDHCP (PXE boot options only, no IP leases) ---
+dhcp-range=10.21.0.5,proxy
+dhcp-no-override
+log-dhcp
+
+# Client architecture matching (FOG 1.6.x bootfiles)
+dhcp-match=set:bios,option:client-arch,0
+dhcp-match=set:efi32,option:client-arch,6
+dhcp-match=set:efi64,option:client-arch,7
+dhcp-match=set:efi64,option:client-arch,9
+dhcp-match=set:arm64,option:client-arch,11
+
+pxe-prompt="Booting FOG...", 1
+pxe-service=X86PC, "Boot to FOG (BIOS)", undionly.kkpxe, 10.21.0.5
+pxe-service=BC_EFI, "Boot to FOG (UEFI x64)", secureboot/snponly-shimx64.efi, 10.21.0.5
+pxe-service=X86-64_EFI, "Boot to FOG (UEFI x64)", secureboot/snponly-shimx64.efi, 10.21.0.5
+pxe-service=ARM64_EFI, "Boot to FOG (UEFI ARM64)", secureboot/arm64-efi/snponly-shimaa64.efi, 10.21.0.5
+pxe-service=IA32_EFI, "Boot to FOG (UEFI x86)", i386-efi/snponly.efi, 10.21.0.5
+
+dhcp-boot=tag:bios,undionly.kkpxe,,10.21.0.5
+dhcp-boot=tag:efi32,i386-efi/snponly.efi,,10.21.0.5
+dhcp-boot=tag:efi64,secureboot/snponly-shimx64.efi,,10.21.0.5
+dhcp-boot=tag:arm64,secureboot/arm64-efi/snponly-shimaa64.efi,,10.21.0.5

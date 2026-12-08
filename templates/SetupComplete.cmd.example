@@ -1,0 +1,9 @@
+@echo off
+REM Place the populated copy (never commit with a real password!) in:
+REM   /images/postdownloadscripts/files/SetupComplete.cmd
+REM
+REM Replace REPLACE_WITH_PASSWORD and 10.10.0.100 (your Ansible control node IP).
+REM Self-deletes after bootstrapping WinRM so no plaintext secret remains on disk.
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$pw = ConvertTo-SecureString 'REPLACE_WITH_PASSWORD' -AsPlainText -Force; & 'C:\Windows\Setup\Scripts\Bootstrap-WinRM-Ansible.ps1' -ControlNodeAddress '10.10.0.100' -AnsibleUser 'ansible-ops' -AnsiblePassword $pw -NoReboot" > C:\Windows\Temp\fog-setupcomplete.log 2>&1
+del /f /q C:\Windows\Setup\Scripts\SetupComplete.cmd C:\Windows\Setup\Scripts\Bootstrap-WinRM-Ansible.ps1 C:\Windows\Panther\unattend.xml 2>nul
