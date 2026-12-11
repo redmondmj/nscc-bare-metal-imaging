@@ -75,12 +75,17 @@ Remove-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue
 New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Protocol TCP -LocalPort 5986 `
     -RemoteAddress $ControlNodeAddress -Action Allow | Out-Null
 
-# 5. HTTPS + Basic auth only; remove HTTP (5985) listener
+# 5. HTTPS + NTLM/Basic auth only; remove HTTP (5985) listener.
+# Explicitly set LocalAccountTokenFilterPolicy = 1 so NTLM works for local
+# admin accounts even when institutional Intune/GPO locks WinRM Basic auth off.
 Set-Item -Path WSMan:\localhost\Service\Auth\Basic -Value $true
+Set-Item -Path WSMan:\localhost\Service\Auth\Negotiate -Value $true
 Set-Item -Path WSMan:\localhost\Service\AllowUnencrypted -Value $false
 Disable-PSRemoting -Force 2>$null
 Get-ChildItem WSMan:\localhost\Listener | Where-Object { $_.Keys -contains "Transport=HTTP" } | Remove-Item -Recurse -ErrorAction SilentlyContinue
 Enable-PSRemoting -Force -SkipNetworkProfileCheck
+Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" `
+    -Name "LocalAccountTokenFilterPolicy" -Value 1 -Type DWord -Force
 
 if (-not $NoReboot) {
     Start-Sleep -Seconds 10
