@@ -39,7 +39,7 @@ Designed for shared IT/Systems Administration hardware that must support:
    - **To Institution:** Move the bench's switch port to the Return VLAN (Autopilot reachable) and trigger an Intune wipe (or deploy an untouched `win11-plain` image). Self-deploying Autopilot re-enrolls the bench hands-free.
    - **To Lab:** Move the bench's switch port to the Imaging VLAN (Autopilot blocked), queue a FOG Deploy of `win11-base`, and reboot/WOL. `unattend.xml` skips OOBE, `postdownloadscripts` injects the WinRM bootstrap, and Ansible rejoins the lab tenant and applies the baseline.
 4. **No secrets baked into 40+ GB images:** FOG `postdownloadscripts` mounts the deployed NTFS partition in Linux (`ntfs-3g`) right after Partclone finishes and injects `Bootstrap-WinRM-Ansible.ps1` + `SetupComplete.cmd`. Updating scripts or rotating credentials takes seconds without ever re-capturing the golden image.
-5. **FOG 1.6 Secure Boot support:** FOG 1.6 stages a signed UEFI boot chain (`secureboot/snponly-shimx64.efi`) that works whether Secure Boot is off or on (with an optional one-time `Enroll Secure Boot` MOK task if institutional compliance ever requires Secure Boot enabled).
+5. **FOG 1.6 Secure Boot MOK support:** Institutional Intune compliance (including silent BitLocker encryption) requires Secure Boot **ON**. FOG 1.6 stages a signed UEFI boot chain (`secureboot/snponly-shimx64.efi`) and a one-time `Enroll Secure Boot` MOK task so both FOG imaging and institutional compliance work 100% hands-free with Secure Boot permanently enabled.
 
 ---
 
