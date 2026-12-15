@@ -50,7 +50,7 @@ Designed for shared IT/Systems Administration hardware that must support:
 | [01 — FOG Server & Network Setup](docs/01-fog-server-setup.md) | Dedicated Debian 12 VM on Proxmox, unattended FOG 1.6 install, `dnsmasq` proxyDHCP + Autopilot DNS sinkhole, UniFi VLAN & firewall rules |
 | [02 — Windows 11 Capture & Sysprep](docs/02-windows-capture-sysprep.md) | BitLocker decryption, dual-NVMe considerations, `dsregcmd /leave`, Win11 24H2 Reserved Storage (`0x800F0975`) & per-user AppX blockers, `unattend.xml` |
 | [03 — FOG Postdownload Scripts](docs/03-postdownloadscripts.md) | Injecting WinRM bootstrap scripts via `ntfs-3g` at deploy time, scoping by image name, and fixing the post-sysprep WinRM HTTPS certificate TLS reset |
-| [04 — Autopilot Round-Trip & Fleet Automation](docs/04-autopilot-roundtrip.md) | Verified self-deploying Autopilot return, Secure Boot / MOK options, Dell BIOS Deep Sleep / WOL (`cctk.exe`), and FOG Client vs. Ansible |
+| [04 — Autopilot Round-Trip & Fleet Automation](docs/04-autopilot-roundtrip.md) | Verified self-deploying Autopilot return, Secure Boot MOK enrollment, Dell BIOS Deep Sleep / WOL (`DellBIOSProvider`), and FOG Client vs. Ansible |
 | [05 — VM PXE Testing (Proxmox, Hyper-V, VirtualBox)](docs/05-vm-pxe-testing.md) | Testing FOG PXE deployments on Proxmox VMs and nested desktop hypervisors |
 
 ## Templates
@@ -60,7 +60,8 @@ Sanitized, ready-to-adapt configuration files live in [`templates/`](templates/)
 - [`fog.lab-bootstrap.sh`](templates/fog.lab-bootstrap.sh) — FOG `postdownloadscript` for NTFS script injection
 - [`unattend.xml.example`](templates/unattend.xml.example) — Hands-free Windows 11 OOBE answer file
 - [`SetupComplete.cmd.example`](templates/SetupComplete.cmd.example) — First-boot WinRM bootstrap runner (self-cleaning)
-- [`Bootstrap-WinRM-Ansible.ps1`](templates/Bootstrap-WinRM-Ansible.ps1) — WinRM HTTPS + local service account bootstrap (with post-sysprep cert recreation fix)
+- [`Bootstrap-WinRM-Ansible.ps1`](templates/Bootstrap-WinRM-Ansible.ps1) — WinRM HTTPS + local service account bootstrap (with post-sysprep cert recreation & NTLM fixes)
+- [`dell-bios-wol.yml`](templates/dell-bios-wol.yml) — Ansible playbook to disable Dell Deep Sleep, enable Wake-on-LAN, and turn off Fast Startup via `DellBIOSProvider`
 
 ## License
 

@@ -1,0 +1,74 @@
+---
+# Configure Dell Precision/OptiPlex UEFI settings for hands-free Wake-on-LAN
+# using Dell's official DellBIOSProvider PowerShell module (no cctk.exe MSI needed).
+#
+# Requires `dell_uefi_password` in your Ansible vault (e.g. group_vars/windows_lab/vault.yml).
+#
+# Note: Dell's embedded controller requires one BIOS POST (reboot) after changing
+# DeepSleepCtrl / WakeOnLan before S5 Wake-on-LAN becomes active.
+#
+# Usage:
+#   ansible-playbook dell-bios-wol.yml -l BENCH-01 --vault-password-file ~/.ansible_vault_pass
+#   ansible-playbook dell-bios-wol.yml --vault-password-file ~/.ansible_vault_pass
+
+- name: Configure Dell BIOS Wake-on-LAN and disable Deep Sleep
+  hosts: windows_lab
+  gather_facts: false
+
+  tasks:
+    - name: Ensure DellBIOSProvider PowerShell module is installed
+      ansible.windows.win_shell: |
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        if (-not (Get-Module -ListAvailable -Name DellBIOSProvider)) {
+            Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null
+            Install-Module -Name DellBIOSProvider -Force -AllowClobber
+            Write-Output "INSTALLED"
+        } else {
+            Write-Output "ALREADY_INSTALLED"
+        }
+      register: mod_install
+      changed_when: "'INSTALLED' in mod_install.stdout"
+
+    - name: Disable Deep Sleep Control, enable Wake-on-LAN (LanOnly), and disable Fast Startup
+      ansible.windows.win_shell: |
+        Import-Module DellBIOSProvider
+        $pw = $env:DELL_UEFI_PW
+        $changed = $false
+
+        $ds = (Get-Item DellSmbios:\PowerManagement\DeepSleepCtrl).CurrentValue
+        if ($ds -ne 'Disabled') {
+            Set-Item -Path DellSmbios:\PowerManagement\DeepSleepCtrl -Value Disabled -Password $pw
+            Start-Sleep -Seconds 2
+            $changed = $true
+        }
+
+        $wol = (Get-Item DellSmbios:\PowerManagement\WakeOnLan).CurrentValue
+        if ($wol -ne 'LanOnly') {
+            Set-Item -Path DellSmbios:\PowerManagement\WakeOnLan -Value LanOnly -Password $pw
+            $changed = $true
+        }
+
+        # Disable Windows Fast Startup (hiberboot) and enable NIC WakeOnMagicPacket for reliable S5 WOL
+        powercfg /h off | Out-Null
+        Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object {
+            Set-NetAdapterPowerManagement -Name $_.Name -WakeOnMagicPacket Enabled -ErrorAction SilentlyContinue
+        }
+
+        if ($changed) { Write-Output "CHANGED" } else { Write-Output "OK" }
+      environment:
+        DELL_UEFI_PW: "{{ dell_uefi_password }}"
+      no_log: true
+      register: bios_apply
+      changed_when: "'CHANGED' in bios_apply.stdout"
+
+    - name: Verify Dell BIOS power and Secure Boot settings
+      ansible.windows.win_shell: |
+        Import-Module DellBIOSProvider
+        Get-Item DellSmbios:\PowerManagement\DeepSleepCtrl, DellSmbios:\PowerManagement\WakeOnLan, DellSmbios:\SecureBoot\SecureBoot |
+          Select-Object Attribute, CurrentValue | Format-Table -HideTableHeaders
+      register: bios_verify
+      changed_when: false
+
+    - name: Report verified BIOS settings
+      ansible.builtin.debug:
+        var: bios_verify.stdout_lines
