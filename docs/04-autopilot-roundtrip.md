@@ -11,6 +11,9 @@ When teaching-lab machines remain registered in an institution's Windows Autopil
 2. **Move switch port to the Return VLAN** (where `ztd.dds.microsoft.com` and `cs.dds.microsoft.com` are **reachable**).
 3. **Self-deploying Autopilot:** On reboot, Windows OOBE reaches Microsoft's Autopilot service, downloads the institution's profile, completes TPM attestation (`Device preparation`), installs institutional policies/certs/apps (`Device setup`), applies the institutional hostname, and lands on the sign-in screen with **zero clicks**.
    - *Note:* If PXE is first in the bench's boot order, each reboot on the Return VLAN (which has no proxyDHCP) simply times out PXE after ~20–30s and falls through to local disk automatically.
+   - *Fleet-scale OOBE/ESP observations (23 simultaneous resets):*
+     - Roughly ~40% of benches paused on the OOBE **Network Connection** screen (showing *Connected*) waiting for a single **Continue** click — a quick 2-minute walk-through ~20 minutes after triggering the wipe clears them.
+     - A small handful (~10–15%) hit the **Enrollment Status Page (ESP) timeout** during *Device setup* under concurrent app-download load; clicking **Continue anyway** sends them straight to the sign-in screen while Intune finishes remaining apps/policies in the background. Staggering wipes in batches of 8–10 benches reduces ESP contention.
    - *Defender note:* A fresh local-reinstall Autopilot reset may initially report `AntivirusSignatureAge = 4294967295` (`0xFFFFFFFF`, no signatures loaded) and `RealTimeProtectionEnabled = False` until Defender pulls its first signature update (`Update-MpSignature` + `Set-MpPreference -DisableRealtimeMonitoring $false`) and Intune syncs.
 4. **Cleanup:** Once the institution confirms device check-in and compliance, delete the stale device record from your lab Entra ID / Intune tenant.
 
